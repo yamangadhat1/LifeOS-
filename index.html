@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeOS — نظام تشغيل حياتك الذكي</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            500: '#10b981',
+                            600: '#059669',
+                            DEFAULT: '#6366f1',
+                            glow: '#818cf8'
+                        },
+                        dark: {
+                            bg: '#090d16',
+                            card: 'rgba(17, 24, 39, 0.75)',
+                            border: 'rgba(255, 255, 255, 0.08)'
+                        }
+                    },
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Cairo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons & Confetti -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        * { font-family: 'Cairo', sans-serif; }
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-card:hover {
+            border-color: rgba(99, 102, 241, 0.4);
+            transform: translateY(-2px);
+        }
+        .pro-badge {
+            background: linear-gradient(135deg, #f59e0b, #ef4444, #8b5cf6);
+            color: white;
+            animation: proGlow 3s ease infinite;
+        }
+        @keyframes proGlow {
+            0%, 100% { filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.6)); }
+            50% { filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.8)); }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 999px; }
+    </style>
+</head>
+<body class="bg-dark-bg text-slate-100 min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- Global Broadcast Banner (Admin Announcement) -->
+    <div id="broadcastBanner" class="hidden bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 border-b border-indigo-500/30 px-4 py-2 text-center text-xs font-bold text-indigo-200 flex items-center justify-between">
+        <span class="flex items-center gap-2 mx-auto">
+            <i data-lucide="megaphone" class="w-4 h-4 text-amber-400 animate-bounce"></i>
+            <span id="broadcastMsg">إعلان النظام</span>
+        </span>
+        <button onclick="document.getElementById('broadcastBanner').classList.add('hidden')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+    </div>
+
+    <!-- Auth Modal (Login / Register) -->
+    <div id="authModal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-8 rounded-3xl max-w-sm w-full border border-indigo-500/30 shadow-2xl">
+            <div class="w-14 h-14 bg-indigo-500/20 text-indigo-400 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-indigo-500/30">
+                <i data-lucide="user-check" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-xl font-bold text-center text-white mb-1" id="authModalTitle">تسجيل الدخول</h3>
+            <p class="text-xs text-slate-400 text-center mb-6">ادخل لحسابك لمزامنة خطتك وبياناتك محلياً</p>
+            
+            <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">اسم المستخدم</label>
+                    <input type="text" id="authUsername" required class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" placeholder="اسم المستخدم أو Yaman">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">كلمة المرور</label>
+                    <input type="password" id="authPassword" required class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" placeholder="••••••••">
+                </div>
+                <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all">تسجيل الدخول</button>
+            </form>
+            <div class="text-center mt-4">
+                <button onclick="toggleAuthMode()" id="toggleAuthBtn" class="text-xs text-indigo-400 hover:underline">ليس لديك حساب؟ إنشاء حساب جديد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP STRUCTURE -->
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <aside class="hidden md:flex flex-col w-64 glass-panel border-l border-white/5 p-4 justify-between z-20">
+            <div>
+                <!-- App Logo -->
+                <div class="flex items-center gap-3 px-2 py-4 mb-4">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="orbit" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-black text-lg tracking-wide bg-gradient-to-r from-white via-indigo-200 to-emerald-400 bg-clip-text text-transparent">LifeOS</h1>
+                        <span class="text-[10px] text-slate-400 tracking-wider uppercase font-semibold">نظام التحكم المحلي</span>
+                    </div>
+                </div>
+
+                <!-- Gamification XP Bar -->
+                <div class="glass-card p-3 rounded-2xl mb-4 border border-indigo-500/15">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1.5">
+                        <span class="text-indigo-400 flex items-center gap-1"><i data-lucide="zap" class="w-3.5 h-3.5"></i> المستوى <span id="userLevel">1</span></span>
+                        <span class="text-slate-400"><span id="userXP">0</span> / <span id="nextLevelXP">100</span> XP</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="xpProgressBar" class="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="space-y-1" id="navItems">
+                    <button onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-indigo-400 bg-indigo-500/10">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> لوحة التحكم
+                    </button>
+                    <button onclick="switchTab('tasks')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5">
+                        <i data-lucide="check-square" class="w-4 h-4"></i> المهام اليومية
+                    </button>
+                    <button onclick="switchTab('habits')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5">
+                        <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i> العادات
+                    </button>
+                    <button onclick="switchTab('goals')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5">
+                        <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i> الأهداف الكبرى
+                    </button>
+                    <button onclick="switchTab('focus')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5">
+                        <i data-lucide="timer" class="w-4 h-4 text-rose-400"></i> مؤقت التركيز
+                    </button>
+                    <button onclick="switchTab('notes')" class="nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5">
+                        <i data-lucide="book-open" class="w-4 h-4"></i> الملاحظات
+                    </button>
+
+                    <!-- PRO Exclusive Feature -->
+                    <button onclick="switchTab('proVault')" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-all text-amber-400 hover:bg-amber-500/10">
+                        <span class="flex items-center gap-3"><i data-lucide="crown" class="w-4 h-4"></i> ميزات PRO</span>
+                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 font-black">VIP</span>
+                    </button>
+
+                    <!-- Admin Exclusive Tab (Shown Only to Yaman) -->
+                    <button id="adminTabBtn" onclick="switchTab('admin')" class="hidden nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-all text-rose-400 hover:bg-rose-500/10">
+                        <span class="flex items-center gap-3"><i data-lucide="shield-alert" class="w-4 h-4"></i> إدارة النظام (Yaman)</span>
+                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 font-black">ADMIN</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- User Info / Switch Account -->
+            <div class="pt-3 border-t border-white/5 space-y-2">
+                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-white/5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white text-xs" id="userAvatar">U</div>
+                        <div>
+                            <div class="flex items-center gap-1">
+                                <span class="text-xs font-bold text-white truncate max-w-[90px]" id="currentUsername">مستخدم</span>
+                                <span id="userProBadge" class="hidden text-[8px] px-1.5 py-0.2 rounded-full pro-badge font-black">PRO</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 block" id="userRoleTitle">عضو عادي</span>
+                        </div>
+                    </div>
+                    <button onclick="openAuthModal()" title="تبديل الحساب / تسجيل الخروج" class="p-1.5 text-slate-400 hover:text-rose-400">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <button onclick="openModal('settingsModal')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200">
+                    <i data-lucide="database" class="w-3.5 h-3.5 text-emerald-400"></i> التخزين والنسخ المحلي
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col h-screen overflow-y-auto pb-24 md:pb-6 relative">
+            <header class="sticky top-0 z-10 glass-panel border-b border-white/5 px-6 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-3 flex-1 max-w-md">
+                    <div class="relative w-full">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-3"></i>
+                        <input type="text" id="globalSearchInput" oninput="handleGlobalSearch(this.value)" placeholder="بحث سريع في النظام... (Ctrl + K)" class="w-full pl-4 pr-10 py-2 rounded-xl bg-slate-900/60 border border-white/5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="openModal('settingsModal')" title="إدارة قاعدة البيانات المحلية" class="p-2 rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="settings" class="w-5 h-5"></i></button>
+                </div>
+            </header>
+
+            <div class="p-6 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+                <!-- 1. DASHBOARD VIEW -->
+                <div id="view-dashboard" class="tab-view space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl relative overflow-hidden border border-white/10">
+                        <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 inline-block mb-2">💾 تخزين محلي 100% بدون سيرفر خارجي</span>
+                                <h2 class="text-2xl md:text-3xl font-black text-white" id="dashGreeting">أهلاً بك 👋</h2>
+                                <p class="text-slate-400 text-xs mt-1">كل بياناتك وخططك محفوظة بأمان داخل ذاكرة متصفحك عبر محرك IndexedDB.</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="openModal('taskModal')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg flex items-center gap-2">
+                                    <i data-lucide="plus" class="w-4 h-4"></i> مهمة سريعة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="glass-card p-4 rounded-2xl">
+                            <span class="text-xs text-slate-400 font-semibold">إنجاز اليوم</span>
+                            <div class="text-2xl font-black text-white mt-1" id="statTasksCount">0</div>
+                        </div>
+                        <div class="glass-card p-4 rounded-2xl">
+                            <span class="text-xs text-slate-400 font-semibold">الستريك</span>
+                            <div class="text-2xl font-black text-amber-400 mt-1" id="statHabitStreak">0 أيام</div>
+                        </div>
+                        <div class="glass-card p-4 rounded-2xl">
+                            <span class="text-xs text-slate-400 font-semibold">دقائق التركيز</span>
+                            <div class="text-2xl font-black text-indigo-400 mt-1" id="statFocusTime">0 د</div>
+                        </div>
+                        <div class="glass-card p-4 rounded-2xl">
+                            <span class="text-xs text-slate-400 font-semibold">نوع الحساب</span>
+                            <div class="text-lg font-black text-emerald-400 mt-1" id="statPlanType">مجاني</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. TASKS VIEW -->
+                <div id="view-tasks" class="tab-view space-y-4 hidden">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-black text-white">المهام اليومية</h2>
+                        <button onclick="openModal('taskModal')" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> مهمة جديدة</button>
+                    </div>
+                    <div id="tasksListContainer" class="space-y-2"></div>
+                </div>
+
+                <!-- 3. HABITS VIEW -->
+                <div id="view-habits" class="tab-view space-y-4 hidden">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-black text-white">متتبع العادات</h2>
+                        <button onclick="openModal('habitModal')" class="px-4 py-2 bg-amber-600 text-white text-xs font-bold rounded-xl flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> عادة جديدة</button>
+                    </div>
+                    <div id="habitsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                </div>
+
+                <!-- 4. GOALS VIEW -->
+                <div id="view-goals" class="tab-view space-y-4 hidden">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-black text-white">الأهداف الاستراتيجية</h2>
+                        <button onclick="openModal('goalModal')" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> هدف جديد</button>
+                    </div>
+                    <div id="goalsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- 5. FOCUS VIEW -->
+                <div id="view-focus" class="tab-view space-y-6 hidden text-center max-w-md mx-auto">
+                    <h2 class="text-2xl font-black text-white">مؤقت التركيز</h2>
+                    <div class="glass-panel p-8 rounded-3xl">
+                        <div class="text-7xl font-black font-mono my-4 text-white" id="timerDisplay">25:00</div>
+                        <button onclick="toggleTimer()" id="timerToggleBtn" class="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl">بدء التركيز</button>
+                    </div>
+                </div>
+
+                <!-- 6. NOTES VIEW -->
+                <div id="view-notes" class="tab-view space-y-4 hidden">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-black text-white">الملاحظات</h2>
+                        <button onclick="openModal('noteModal')" class="px-4 py-2 bg-purple-600 text-white text-xs font-bold rounded-xl flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> ملاحظة جديدة</button>
+                    </div>
+                    <div id="notesContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                </div>
+
+                <!-- 7. PRO VAULT VIEW (VIP FEATURES) -->
+                <div id="view-proVault" class="tab-view space-y-6 hidden">
+                    <div class="glass-panel p-8 rounded-3xl border border-amber-500/30 text-center max-w-2xl mx-auto space-y-4">
+                        <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="crown" class="w-8 h-8"></i>
+                        </div>
+                        <h2 class="text-2xl font-black text-white">خزنة ميزات LifeOS PRO 👑</h2>
+                        <p class="text-xs text-slate-300">ميزات خاصة متقدمة تفتح فقط لأصحاب العضويات المدفوعة بواسطة الأدمن <span class="text-indigo-400 font-bold">Yaman</span>.</p>
+                        
+                        <div id="proContentLocked" class="p-6 bg-slate-900/60 rounded-2xl border border-white/5 space-y-3">
+                            <i data-lucide="lock" class="w-8 h-8 text-slate-500 mx-auto"></i>
+                            <p class="text-sm font-bold text-slate-400">حسابك الحالي على الخطة المجانية.</p>
+                            <span class="text-xs text-slate-500 block">تواصل مع الأدمن Yaman لترقية حسابك والحصول على شارة PRO ومضاعفة نقاط الخبرة!</span>
+                        </div>
+
+                        <div id="proContentUnlocked" class="hidden text-right space-y-3">
+                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                                <h4 class="font-bold text-amber-300 text-sm flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4"></i> مضاعف نقاط الخبرة 2x XP (مفعل)</h4>
+                                <p class="text-xs text-slate-300 mt-1">تكسب ضعف النقاط على كل مهمة وعادة تنجزها لترقية مستواك بسرعة البرق.</p>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20">
+                                <h4 class="font-bold text-purple-300 text-sm flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4"></i> أولوية المعالجة والتخزين العميق</h4>
+                                <p class="text-xs text-slate-300 mt-1">نسخ احتياطي فوري غير محدود وسجل تدقيق تفصيلي.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 8. ADMIN DASHBOARD VIEW (YAMAN EXCLUSIVE) -->
+                <div id="view-admin" class="tab-view space-y-6 hidden">
+                    <div class="glass-panel p-6 rounded-3xl border border-rose-500/30">
+                        <div class="flex justify-between items-center mb-6">
+                            <div>
+                                <span class="px-3 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 inline-block mb-2">⚡ سوبر أدمن النظام</span>
+                                <h2 class="text-2xl font-black text-white">لوحة تحكم القائد (Yaman) 👑</h2>
+                                <p class="text-xs text-slate-400">التحكم في المستخدمين، منح اشتراكات الـ PRO، وبث الإعلانات الفورية</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400">إجمالي المستخدمين</span>
+                                <div class="text-2xl font-black text-white" id="adminTotalUsers">0</div>
+                            </div>
+                        </div>
+
+                        <!-- System Broadcast Creator -->
+                        <div class="glass-card p-4 rounded-2xl mb-6 space-y-3">
+                            <h4 class="text-xs font-bold text-indigo-300 uppercase flex items-center gap-1.5"><i data-lucide="send" class="w-3.5 h-3.5"></i> إرسال إعلان عام لجميع المستخدمين</h4>
+                            <div class="flex gap-2">
+                                <input type="text" id="adminBroadcastInput" placeholder="اكتب الإعلان هنا ليظهر في أعلى النظام..." class="flex-1 px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none">
+                                <button onclick="sendSystemBroadcast()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl">نشر الإعلان</button>
+                            </div>
+                        </div>
+
+                        <!-- Users Management Table -->
+                        <h4 class="text-sm font-bold text-white mb-3 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-rose-400"></i> قائمة مستخدمي LifeOS</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right text-xs">
+                                <thead class="bg-slate-900/80 text-slate-400 border-b border-white/10">
+                                    <tr>
+                                        <th class="p-3">المستخدم</th>
+                                        <th class="p-3">الدور</th>
+                                        <th class="p-3">حالة الاشتراك</th>
+                                        <th class="p-3">المستوى (XP)</th>
+                                        <th class="p-3 text-center">إجراءات الأدمن</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminUsersTableBody" class="divide-y divide-white/5">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODALS -->
+    <!-- Task Modal -->
+    <div id="taskModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-md w-full border border-indigo-500/20">
+            <h3 class="text-lg font-bold text-white mb-4">إضافة مهمة جديدة</h3>
+            <input type="text" id="taskTitleInput" placeholder="عنوان المهمة..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-4 focus:outline-none focus:border-indigo-500">
+            <button onclick="addTask()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 font-bold text-sm text-white rounded-xl">حفظ المهمة</button>
+        </div>
+    </div>
+
+    <!-- Habit Modal -->
+    <div id="habitModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-md w-full border border-amber-500/20">
+            <h3 class="text-lg font-bold text-white mb-4">إضافة عادة جديدة</h3>
+            <input type="text" id="habitTitleInput" placeholder="اسم العادة (مثال: قراءة 20 دقيقة)..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-3">
+            <input type="text" id="habitIconInput" maxlength="2" value="⚡" placeholder="إيموجي" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm text-center mb-4">
+            <button onclick="addHabit()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-500 font-bold text-sm text-white rounded-xl">حفظ العادة</button>
+        </div>
+    </div>
+
+    <!-- Goal Modal -->
+    <div id="goalModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-md w-full border border-emerald-500/20">
+            <h3 class="text-lg font-bold text-white mb-4">إضافة هدف كبير</h3>
+            <input type="text" id="goalTitleInput" placeholder="عنوان الهدف..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-3">
+            <input type="number" id="goalProgressInput" min="0" max="100" value="0" placeholder="نسبة الإنجاز %" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-4">
+            <button onclick="addGoal()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold text-sm text-white rounded-xl">حفظ الهدف</button>
+        </div>
+    </div>
+
+    <!-- Note Modal -->
+    <div id="noteModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-md w-full border border-purple-500/20">
+            <h3 class="text-lg font-bold text-white mb-4">تدوين ملاحظة</h3>
+            <input type="text" id="noteTitleInput" placeholder="عنوان الملاحظة..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-3">
+            <textarea id="noteContentInput" rows="4" placeholder="اكتب ملاحظتك هنا..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm mb-4 resize-none"></textarea>
+            <button onclick="addNote()" class="w-full py-2.5 bg-purple-600 hover:bg-purple-500 font-bold text-sm text-white rounded-xl">حفظ الملاحظة</button>
+        </div>
+    </div>
+
+    <!-- Settings & Local DB Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="glass-panel p-6 rounded-3xl max-w-md w-full border border-slate-700 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="database" class="w-5 h-5 text-emerald-400"></i> إدارة التخزين المحلي</h3>
+                <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <!-- Live File Sync Feature -->
+            <div class="glass-card p-4 rounded-2xl space-y-2">
+                <h4 class="text-xs font-bold text-indigo-300 uppercase">⚡ الربط المباشر بملف على جهازك</h4>
+                <p class="text-[11px] text-slate-400">يمكنك ربط ملف JSON على سطح مكتبك ليتم حفظ أي تغيير عليه تلقائياً وفوراً بدون سيرفر.</p>
+                <button onclick="LifeOS_DB.linkLocalFile(systemDB)" class="w-full py-2.5 bg-indigo-600/30 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="folder-sync" class="w-4 h-4"></i> تحديد / ربط ملف محلي
+                </button>
+            </div>
+
+            <!-- Manual JSON Backup -->
+            <div class="flex gap-2">
+                <button onclick="exportBackup()" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-xl text-slate-200 flex items-center justify-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> تصدير نسخة JSON
+                </button>
+                <label class="flex-1 py-2.5 bg-emerald-600/30 hover:bg-emerald-600/40 text-emerald-200 text-xs font-bold rounded-xl text-center cursor-pointer flex items-center justify-center gap-1.5">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> استيراد نسخة
+                    <input type="file" onchange="importBackup(event)" class="hidden" accept=".json">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT ENGINE -->
+    <script>
+        /* ==========================================================
+           1. BUILT-IN INDEXEDDB & LOCAL STORAGE ENGINE
+           ========================================================== */
+        const LifeOS_DB = {
+            dbName: 'LifeOS_Database',
+            dbVersion: 1,
+            db: null,
+            fileHandle: null,
+
+            async init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(this.dbName, this.dbVersion);
+                    request.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        if (!db.objectStoreNames.contains('system_data')) {
+                            db.createObjectStore('system_data', { keyPath: 'key' });
+                        }
+                    };
+                    request.onsuccess = (event) => {
+                        this.db = event.target.result;
+                        resolve(this.db);
+                    };
+                    request.onerror = (event) => reject(event.target.error);
+                });
+            },
+
+            async save(data) {
+                if (!this.db) await this.init();
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('system_data', 'readwrite');
+                    const store = tx.objectStore('system_data');
+                    const record = { key: 'MAIN_DATA', payload: data, lastUpdated: new Date().toISOString() };
+                    store.put(record);
+                    try {
+                        localStorage.setItem('LIFEOS_FALLBACK_BACKUP', JSON.stringify(data));
+                    } catch(e) {}
+                    resolve(true);
+                });
+            },
+
+            async load(defaultFallback) {
+                if (!this.db) await this.init();
+                return new Promise((resolve) => {
+                    const tx = this.db.transaction('system_data', 'readonly');
+                    const store = tx.objectStore('system_data');
+                    const request = store.get('MAIN_DATA');
+                    request.onsuccess = () => {
+                        if (request.result && request.result.payload) {
+                            resolve(request.result.payload);
+                        } else {
+                            const fallback = localStorage.getItem('LIFEOS_FALLBACK_BACKUP');
+                            if (fallback) {
+                                try { resolve(JSON.parse(fallback)); return; } catch(e){}
+                            }
+                            resolve(defaultFallback);
+                        }
+                    };
+                    request.onerror = () => resolve(defaultFallback);
+                });
+            },
+
+            async linkLocalFile(data) {
+                try {
+                    if ('showSaveFilePicker' in window) {
+                        this.fileHandle = await window.showSaveFilePicker({
+                            suggestedName: 'lifeos_live_data.json',
+                            types: [{ description: 'JSON Files', accept: { 'application/json': ['.json'] } }]
+                        });
+                        await this.writeToLinkedFile(data);
+                        alert('📁 تم ربط الملف بجهازك بنجاح! سيتم التحديث المباشر إليه.');
+                    } else {
+                        alert('⚠️ متصفحك لا يدعم الربط المباشر بالملفات، لكن البيانات محفوظة بأمان داخل ذاكرة المتصفح.');
+                    }
+                } catch (err) {
+                    console.log('تم إلغاء اختيار الملف');
+                }
+            },
+
+            async writeToLinkedFile(data) {
+                if (!this.fileHandle) return;
+                try {
+                    const writable = await this.fileHandle.createWritable();
+                    await writable.write(JSON.stringify(data, null, 2));
+                    await writable.close();
+                } catch (e) {
+                    console.error('خطأ في كتابة الملف المرتبط:', e);
+                }
+            }
+        };
+
+        /* ==========================================================
+           2. SYSTEM DEFAULT DATA & AUTH STATE
+           ========================================================== */
+        const SESSION_KEY = 'LIFEOS_SESSION_V2';
+
+        let defaultSeed = {
+            broadcast: "مرحباً بكم في LifeOS! كل بياناتك محفوظة محلياً بنجاح 🔥",
+            users: [
+                {
+                    username: 'Yaman',
+                    password: 'Yaman@2008',
+                    role: 'admin',
+                    isPro: true,
+                    xp: 500,
+                    level: 5,
+                    tasks: [{ id: 't1', title: 'فحص لوحة تحكم الأدمن وتجربة التخزين المحلي', completed: false }],
+                    habits: [{ id: 'h1', title: 'التخطيط اليومي', icon: '👑', streak: 12, lastDone: '' }],
+                    goals: [{ id: 'g1', title: 'بناء وتطوير أقوى نظام شخصي', progress: 85 }],
+                    notes: [{ id: 'n1', title: 'ملاحظة سرية للأدمن', content: 'حساب Yaman يمتلك صلاحيات ترقية وحظر المستخدمين بالكامل.' }],
+                    focusMinutes: 120
+                },
+                {
+                    username: 'Ahmad',
+                    password: '123',
+                    role: 'user',
+                    isPro: false,
+                    xp: 40,
+                    level: 1,
+                    tasks: [{ id: 't2', title: 'إنجاز أول مهمة في النظام', completed: true }],
+                    habits: [{ id: 'h2', title: 'شرب 3 لتر ماء', icon: '💧', streak: 2, lastDone: '' }],
+                    goals: [],
+                    notes: [],
+                    focusMinutes: 25
+                }
+            ]
+        };
+
+        let systemDB = defaultSeed;
+        let currentUsername = localStorage.getItem(SESSION_KEY) || 'Yaman';
+        let isAuthRegisterMode = false;
+
+        async function saveDB() {
+            await LifeOS_DB.save(systemDB);
+            if (LifeOS_DB.fileHandle) {
+                await LifeOS_DB.writeToLinkedFile(systemDB);
+            }
+            renderAll();
+        }
+
+        function getCurrentUser() {
+            let u = systemDB.users.find(x => x.username.toLowerCase() === currentUsername.toLowerCase());
+            if (!u) {
+                currentUsername = 'Yaman';
+                u = systemDB.users[0];
+            }
+            return u;
+        }
+
+        /* ==========================================================
+           3. AUTHENTICATION (LOCAL MULTI-USER)
+           ========================================================== */
+        function openAuthModal() {
+            document.getElementById('authModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function toggleAuthMode() {
+            isAuthRegisterMode = !isAuthRegisterMode;
+            document.getElementById('authModalTitle').innerText = isAuthRegisterMode ? 'إنشاء حساب جديد' : 'تسجيل الدخول';
+            document.getElementById('authSubmitBtn').innerText = isAuthRegisterMode ? 'إنشاء الحساب' : 'تسجيل الدخول';
+            document.getElementById('toggleAuthBtn').innerText = isAuthRegisterMode ? 'لديك حساب بالفعل؟ تسجيل الدخول' : 'ليس لديك حساب؟ إنشاء حساب جديد';
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const uInput = document.getElementById('authUsername').value.trim();
+            const pInput = document.getElementById('authPassword').value.trim();
+
+            if (isAuthRegisterMode) {
+                if (systemDB.users.some(x => x.username.toLowerCase() === uInput.toLowerCase())) {
+                    alert('❌ اسم المستخدم هذا مسجل مسبقاً!');
+                    return;
+                }
+                const newUser = {
+                    username: uInput,
+                    password: pInput,
+                    role: 'user',
+                    isPro: false,
+                    xp: 0,
+                    level: 1,
+                    tasks: [],
+                    habits: [],
+                    goals: [],
+                    notes: [],
+                    focusMinutes: 0
+                };
+                systemDB.users.push(newUser);
+                currentUsername = newUser.username;
+                localStorage.setItem(SESSION_KEY, currentUsername);
+                saveDB();
+                document.getElementById('authModal').classList.add('hidden');
+                alert(`🎉 أهلاً بك يا ${newUser.username}! تم إنشاء حسابك بنجاح.`);
+            } else {
+                const user = systemDB.users.find(x => x.username.toLowerCase() === uInput.toLowerCase() && x.password === pInput);
+                if (user) {
+                    currentUsername = user.username;
+                    localStorage.setItem(SESSION_KEY, currentUsername);
+                    document.getElementById('authModal').classList.add('hidden');
+                    renderAll();
+                    if (user.role === 'admin') {
+                        alert('👑 مرحباً بك يا سيدي القائد Yaman!');
+                    }
+                } else {
+                    alert('❌ اسم المستخدم أو كلمة المرور غير صحيحة!');
+                }
+            }
+        }
+
+        /* ==========================================================
+           4. ADMIN ACTIONS (YAMAN EXCLUSIVE)
+           ========================================================== */
+        function toggleProStatus(username) {
+            const user = systemDB.users.find(u => u.username === username);
+            if (user) {
+                user.isPro = !user.isPro;
+                saveDB();
+                confetti({ particleCount: 80, spread: 60 });
+            }
+        }
+
+        function deleteUserByAdmin(username) {
+            if (username.toLowerCase() === 'yaman') {
+                alert('❌ لا يمكن حذف حساب الأدمن الأساسي!');
+                return;
+            }
+            if (confirm(`هل أنت متأكد من حذف المستخدم ${username} نهائياً؟`)) {
+                systemDB.users = systemDB.users.filter(u => u.username !== username);
+                saveDB();
+            }
+        }
+
+        function sendSystemBroadcast() {
+            const msg = document.getElementById('adminBroadcastInput').value.trim();
+            if (!msg) return;
+            systemDB.broadcast = msg;
+            saveDB();
+            alert('📢 تم نشر الإعلان العام بنجاح!');
+            document.getElementById('adminBroadcastInput').value = '';
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('adminUsersTableBody');
+            document.getElementById('adminTotalUsers').innerText = systemDB.users.length;
+
+            tbody.innerHTML = systemDB.users.map(u => `
+                <tr class="hover:bg-white/[0.02]">
+                    <td class="p-3 font-bold text-white flex items-center gap-2">
+                        ${u.username}
+                        ${u.role === 'admin' ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300">أدمن</span>' : ''}
+                    </td>
+                    <td class="p-3 text-slate-400">${u.role}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${u.isPro ? 'pro-badge' : 'bg-slate-800 text-slate-400'}">
+                            ${u.isPro ? '👑 PRO مشترك' : 'مجاني'}
+                        </span>
+                    </td>
+                    <td class="p-3 text-slate-300">Lv.${u.level} (${u.xp} XP)</td>
+                    <td class="p-3 text-center space-x-2 space-x-reverse">
+                        <button onclick="toggleProStatus('${u.username}')" class="px-2.5 py-1 rounded-lg ${u.isPro ? 'bg-amber-600/30 text-amber-300 hover:bg-amber-600/50' : 'bg-emerald-600/30 text-emerald-300 hover:bg-emerald-600/50'} font-bold text-[10px]">
+                            ${u.isPro ? 'إلغاء PRO' : 'منح PRO 👑'}
+                        </button>
+                        ${u.role !== 'admin' ? `<button onclick="deleteUserByAdmin('${u.username}')" class="p-1 text-slate-500 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        /* ==========================================================
+           5. APP RENDER & MODULES
+           ========================================================== */
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`view-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-indigo-400', 'bg-indigo-500/10');
+                btn.classList.add('text-slate-400');
+            });
+
+            if (tabId === 'admin') renderAdminTable();
+            lucide.createIcons();
+        }
+
+        function renderAll() {
+            const user = getCurrentUser();
+
+            if (systemDB.broadcast) {
+                document.getElementById('broadcastBanner').classList.remove('hidden');
+                document.getElementById('broadcastMsg').innerText = systemDB.broadcast;
+            }
+
+            document.getElementById('currentUsername').innerText = user.username;
+            document.getElementById('userAvatar').innerText = user.username.charAt(0).toUpperCase();
+            document.getElementById('dashGreeting').innerText = `أهلاً بك يا ${user.username} 👋`;
+            document.getElementById('userLevel').innerText = user.level;
+            document.getElementById('userXP').innerText = user.xp;
+            document.getElementById('nextLevelXP').innerText = user.level * 100;
+            document.getElementById('xpProgressBar').style.width = `${Math.min(100, (user.xp / (user.level * 100)) * 100)}%`;
+
+            if (user.role === 'admin') {
+                document.getElementById('adminTabBtn').classList.remove('hidden');
+                document.getElementById('userRoleTitle').innerText = 'سوبر أدمن 👑';
+            } else {
+                document.getElementById('adminTabBtn').classList.add('hidden');
+                document.getElementById('userRoleTitle').innerText = user.isPro ? 'مشترك VIP 🌟' : 'عضو عادي';
+            }
+
+            if (user.isPro) {
+                document.getElementById('userProBadge').classList.remove('hidden');
+                document.getElementById('statPlanType').innerText = 'PRO 👑';
+                document.getElementById('proContentLocked').classList.add('hidden');
+                document.getElementById('proContentUnlocked').classList.remove('hidden');
+            } else {
+                document.getElementById('userProBadge').classList.add('hidden');
+                document.getElementById('statPlanType').innerText = 'مجاني';
+                document.getElementById('proContentLocked').classList.remove('hidden');
+                document.getElementById('proContentUnlocked').classList.add('hidden');
+            }
+
+            renderTasks(user);
+            renderHabits(user);
+            renderGoals(user);
+            renderNotes(user);
+            lucide.createIcons();
+        }
+
+        // Tasks
+        function renderTasks(user) {
+            const container = document.getElementById('tasksListContainer');
+            document.getElementById('statTasksCount').innerText = user.tasks.filter(t => t.completed).length + '/' + user.tasks.length;
+            if (!user.tasks.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">لا توجد مهام حالياً.</p>`;
+                return;
+            }
+            container.innerHTML = user.tasks.map(t => `
+                <div class="glass-card p-3 rounded-xl flex items-center justify-between">
+                    <span class="text-xs ${t.completed ? 'line-through text-slate-500' : 'text-white'} font-bold">${t.title}</span>
+                    <button onclick="toggleTask('${t.id}')" class="text-xs px-2.5 py-1 rounded bg-slate-800 text-indigo-400 font-bold">${t.completed ? 'مكتمل ✅' : 'إنجاز'}</button>
+                </div>
+            `).join('');
+        }
+
+        function addTask() {
+            const val = document.getElementById('taskTitleInput').value.trim();
+            if (!val) return;
+            const user = getCurrentUser();
+            user.tasks.push({ id: 't_' + Date.now(), title: val, completed: false });
+            user.xp += 15;
+            if (user.xp >= user.level * 100) { user.xp = 0; user.level += 1; }
+            closeModal('taskModal');
+            document.getElementById('taskTitleInput').value = '';
+            saveDB();
+        }
+
+        function toggleTask(id) {
+            const user = getCurrentUser();
+            const t = user.tasks.find(x => x.id === id);
+            if (t) {
+                t.completed = !t.completed;
+                if (t.completed) { user.xp += (user.isPro ? 40 : 20); confetti({ particleCount: 40 }); }
+                saveDB();
+            }
+        }
+
+        // Habits
+        function renderHabits(user) {
+            const container = document.getElementById('habitsContainer');
+            const maxStreak = user.habits.reduce((m, h) => Math.max(m, h.streak), 0);
+            document.getElementById('statHabitStreak').innerText = maxStreak + ' أيام';
+            container.innerHTML = user.habits.map(h => `
+                <div class="glass-card p-4 rounded-2xl flex items-center justify-between">
+                    <span class="text-sm font-bold text-white">${h.icon} ${h.title}</span>
+                    <span class="text-xs text-amber-400 font-bold">${h.streak} ستريك 🔥</span>
+                </div>
+            `).join('');
+        }
+
+        function addHabit() {
+            const title = document.getElementById('habitTitleInput').value.trim();
+            const icon = document.getElementById('habitIconInput').value.trim() || '⚡';
+            if (!title) return;
+            const user = getCurrentUser();
+            user.habits.push({ id: 'h_' + Date.now(), title, icon, streak: 1, lastDone: '' });
+            closeModal('habitModal');
+            document.getElementById('habitTitleInput').value = '';
+            saveDB();
+        }
+
+        // Goals
+        function renderGoals(user) {
+            const container = document.getElementById('goalsContainer');
+            container.innerHTML = user.goals.map(g => `
+                <div class="glass-card p-4 rounded-2xl space-y-2">
+                    <div class="flex justify-between text-xs font-bold text-white"><span>${g.title}</span><span>${g.progress}%</span></div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden"><div class="bg-emerald-500 h-full" style="width:${g.progress}%"></div></div>
+                </div>
+            `).join('');
+        }
+
+        function addGoal() {
+            const title = document.getElementById('goalTitleInput').value.trim();
+            const progress = parseInt(document.getElementById('goalProgressInput').value) || 0;
+            if (!title) return;
+            const user = getCurrentUser();
+            user.goals.push({ id: 'g_' + Date.now(), title, progress });
+            closeModal('goalModal');
+            document.getElementById('goalTitleInput').value = '';
+            saveDB();
+        }
+
+        // Notes
+        function renderNotes(user) {
+            const container = document.getElementById('notesContainer');
+            container.innerHTML = user.notes.map(n => `
+                <div class="glass-card p-4 rounded-2xl">
+                    <h4 class="font-bold text-white text-sm mb-1">${n.title}</h4>
+                    <p class="text-xs text-slate-300">${n.content}</p>
+                </div>
+            `).join('');
+        }
+
+        function addNote() {
+            const title = document.getElementById('noteTitleInput').value.trim();
+            const content = document.getElementById('noteContentInput').value.trim();
+            if (!title) return;
+            const user = getCurrentUser();
+            user.notes.push({ id: 'n_' + Date.now(), title, content });
+            closeModal('noteModal');
+            document.getElementById('noteTitleInput').value = '';
+            document.getElementById('noteContentInput').value = '';
+            saveDB();
+        }
+
+        // Timer
+        let timerSeconds = 25 * 60, timerInt = null;
+        function toggleTimer() {
+            if (timerInt) {
+                clearInterval(timerInt);
+                timerInt = null;
+                document.getElementById('timerToggleBtn').innerText = 'استئناف';
+            } else {
+                timerInt = setInterval(() => {
+                    timerSeconds--;
+                    let m = Math.floor(timerSeconds / 60), s = timerSeconds % 60;
+                    document.getElementById('timerDisplay').innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+                    if (timerSeconds <= 0) {
+                        clearInterval(timerInt);
+                        alert('انتهت جلسة التركيز!');
+                    }
+                }, 1000);
+                document.getElementById('timerToggleBtn').innerText = 'إيقاف';
+            }
+        }
+
+        // Backup Export / Import
+        function exportBackup() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(systemDB, null, 2));
+            const a = document.createElement('a');
+            a.setAttribute("href", dataStr);
+            a.setAttribute("download", "LifeOS_Local_Backup.json");
+            a.click();
+        }
+
+        function importBackup(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const r = new FileReader();
+            r.onload = async function(evt) {
+                try {
+                    systemDB = JSON.parse(evt.target.result);
+                    await saveDB();
+                    alert('✅ تم استيراد واستعادة البيانات بنجاح!');
+                } catch(err) { alert('ملف غير صالح'); }
+            };
+            r.readAsText(file);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // Start Up Engine
+        window.addEventListener('DOMContentLoaded', async () => {
+            systemDB = await LifeOS_DB.load(defaultSeed);
+            renderAll();
+        });
+    </script>
+</body>
+</html>
